@@ -1,0 +1,792 @@
+FRONTEND DEVELOPMENT WORKFLOW Feedback Management System | React + Vite + React Router + Axios
+================================================================
+
+PURPOSE
+A reusable, step-by-step workflow for building the frontend: project setup, folder architecture, routing, 
+shared components, authentication state, API integration, protected pages, testing and production preparation.
+
+TECH STACK :- 
+React, Vite, React Router DOM, Axios, CSS and browser localStorage (current learning-project JWT storage strategy).
+
+IMPORTANT RULES
+1.  Use functional React components and hooks.
+2.  Keep pages, components, routes, context and API logic separate.
+3.  Use React Router for client-side navigation.
+4.  Use AuthContext for shared authentication state.
+5.  Centralize backend requests in one API module.
+6.  Never put backend secrets in frontend environment variables.
+7.  Vite exposes variables prefixed with VITE_ to browser code.
+8.  Frontend route protection does not replace backend JWT verification.
+9.  Handle loading, success, error and empty states.
+10. Do not store passwords or secrets in localStorage.
+
+================================================================ 
+PHASE 1 - CREATE THE VITE PROJECT
+================================================================
+
+STEP 1. Create the project
+From the project root:
+cmd: npm create vite@latest frontend -- --template react
+     cd frontend
+     npm install
+
+If the frontend folder already exists, use it rather than creating
+another.
+
+STEP 2. Run the development server
+cmd: npm run dev
+
+Vite commonly starts at http://localhost:5173. Open the URL and confirm
+that the starter React application loads.
+
+STEP 3. Understand the starter files
+
+-   index.html -> HTML document and React root element
+-   src/main.jsx -> React entry point
+-   src/App.jsx -> Main application component
+-   src/App.css -> Application styles
+-   src/index.css -> Global styles
+-   vite.config.js -> Vite configuration
+-   package.json -> Dependencies and scripts
+
+> Remove unused demo code and starter styles from App.jsx, App.css and index.css. 
+> Do not remove the root element or required Vite configuration.
+
+================================================================ 
+PHASE 2 - INSTALL DEPENDENCIES
+================================================================
+
+STEP 4. Install React Router DOM
+cmd: npm install react-router-dom
+Purpose: client-side navigation without reloading the entire application.
+
+Common tools: - BrowserRouter - Routes - Route - Navigate - Link / NavLink - useNavigate - useLocation
+
+STEP 5. Install Axios
+cmd: npm install axios
+Purpose: send GET, POST, PATCH and DELETE requests to the backend.
+
+NOTE ABOUT DOTENV
+- Do not install dotenv in a standard Vite frontend. 
+- Vite has built-in .env support through import.meta.env. 
+- Only variables prefixed with VITE_ are exposed to browser code. 
+- Never place JWT_SECRET, MONGO_URL, database credentials or other backend secrets in frontend environment files.
+
+================================================================ 
+PHASE 3 - CREATE THE FRONTEND STRUCTURE
+================================================================
+
+STEP 6. Create folders and files
+# Project Structure
+
+```
+frontend/
+├── public
+│   ├── favicon.svg
+│   └── icons.svg
+├── src
+│   ├── api
+│   │   └── axios.js
+│   ├── assets
+│   │   ├── hero.png
+│   │   ├── react.svg
+│   │   └── vite.svg
+│   ├── components
+│   │   ├── Nav.jsx
+│   │   └── Pagination.jsx
+│   ├── context
+│   │   └── AuthContext.jsx
+│   ├── pages
+│   │   ├── AdminDashboardPage.jsx
+│   │   ├── AdminLoginPage.jsx
+│   │   ├── AdminRegisterPage.jsx
+│   │   ├── HomePage.jsx
+│   │   └── UserPage.jsx
+│   ├── routes
+│   │   ├── AppRouter.jsx
+│   │   └── ProtectedRoute.jsx
+│   ├── App.css
+│   ├── App.jsx
+│   ├── index.css
+│   └── main.jsx
+├── index.html
+├── package-lock.json
+├── package.json
+├── RawSteps.txt
+├── README.md
+└── vite.config.js
+```
+
+Folder responsibilities: 
+- api/ -> Axios configuration and centralized API methods 
+- assets/ -> Images, icons and imported static files 
+- components/ -> Reusable UI elements 
+- context/ -> Shared state, especially authentication 
+- pages/ -> Full page-level screens 
+- routes/ -> Route definitions and route guards 
+- App.jsx -> Common application layout 
+- main.jsx -> React entry point and global providers 
+- index.css -> Global reset, typography and base styles 
+- App.css -> Application-level layout styles
+
+STEP 7. Create placeholder pages and components
+
+create some basic folders under src and files and put dummy heading in it 
+        components
+            Nav.jsx
+        context
+            AuthContext.jsx
+        pages
+            HomePage.jsx
+            UserPage.jsx
+            AdminRegisterPage.jsx
+            AdminLoginPage.jsx
+            AdminDashboardPage.jsx
+        routes
+            AppRouter.jsx
+
+This helps catch incorrect paths and imports before implementing
+business logic.
+
+================================================================ 
+PHASE 4 - CONFIGURE THE APPLICATION
+================================================================
+
+STEP 8. create and put Nav.jsx and  AllRoutes.jsx put inside App.jsx bcz it need in every page
+import Nav from "./components/Nav";
+import AppRouter from "./routes/AppRouter";
+export default function App() {
+  return (
+    <div>
+      <Nav />
+      <AppRouter />
+    </div>
+  );
+}
+
+STEP 9. Configure src/App.jsx
+
+App.jsx contains the common application layout.
+
+    import Nav from "./components/Nav";
+    import AppRouter from "./routes/AppRouter";
+    import "./App.css";
+
+    export default function App() {
+      return (
+        <div className="app">
+          <Nav />
+        <AppRouter />
+        </div>
+      );
+    }
+
+Nav is placed here because it is shared across pages. If different pages
+later need different layouts, introduce layout components or nested
+routes.
+
+STEP 10. Configure src/main.jsx
+
+main.jsx is the entry point. It renders the application and wraps it in
+providers required throughout the app.
+
+    import { StrictMode } from "react";
+    import { createRoot } from "react-dom/client";
+    import { BrowserRouter } from "react-router-dom";
+
+    import App from "./App.jsx";
+    import { AuthProvider } from "./context/AuthContext.jsx";
+    import "./index.css";
+
+    createRoot(document.getElementById("root")).render(
+      <StrictMode>
+        <BrowserRouter>
+          <AuthProvider>
+            <App />
+          </AuthProvider>
+        </BrowserRouter>
+      </StrictMode>
+    );
+
+Why this order? 
+- BrowserRouter makes router features available to child components. 
+- AuthProvider makes authentication state available throughout the app. 
+- App renders the shared layout and pages.
+
+- Components using router hooks must be inside BrowserRouter.
+- Components using useAuth must be inside AuthProvider.
+
+
+================================================================ 
+PHASE 5 - SET UP ROUTING
+================================================================
+
+STEP 11. Create routes/AppRouter.jsx
+
+    import { Routes, Route, Navigate } from "react-router-dom";
+
+    import HomePage from "../pages/HomePage";
+    import UserPage from "../pages/UserPage";
+    import AdminRegisterPage from "../pages/AdminRegisterPage";
+    import AdminLoginPage from "../pages/AdminLoginPage";
+    import AdminDashboardPage from "../pages/AdminDashboardPage";
+    import ProtectedRoute from "./ProtectedRoute";
+
+    export default function AppRouter() {
+      return (
+        <Routes>
+          <Route path="/" element={<HomePage />} />
+          <Route path="/users" element={<UserPage />} />
+          <Route path="/admin/register" element={<AdminRegisterPage />} />
+          <Route path="/admin/login" element={<AdminLoginPage />} />
+          <Route
+            path="/admin"
+            element={
+              <ProtectedRoute>
+                <AdminDashboardPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      );
+    }
+
+Current route list: / -> HomePage /users -> UserPage /admin/register -> AdminRegisterPage /admin/login -> AdminLoginPage /admin -> AdminDashboardPage (protected)
+
+STEP 12. Create routes/ProtectedRoute.jsx
+
+    import { Navigate, useLocation } from "react-router-dom";
+    import { useAuth } from "../context/AuthContext";
+
+    export default function ProtectedRoute({ children }) {
+      const { isAuthenticated, loading } = useAuth();
+      const location = useLocation();
+
+      if (loading) {
+        return <p>Checking authentication...</p>;
+      }
+
+      if (!isAuthenticated) {
+        return (
+          <Navigate
+            to="/admin/login"
+            replace
+            state={{ from: location }}
+          />
+        );
+      }
+
+      return children;
+    }
+
+How it works: 
+1. Read authentication state from AuthContext. 
+2. Show a loading state while the initial session check runs. 
+3. Redirect unauthenticated visitors to admin login. 
+4. Preserve the requested destination in router state. 
+5. Render the protected page when authenticated.
+
+After login, use the saved location to return the user to their intended
+page, when appropriate.
+
+SECURITY NOTE: ProtectedRoute is only a frontend navigation guard. 
+Every private backend endpoint must independently verify the JWT. 
+Hiding a page is not API security.
+
+
+================================================================ 
+PHASE 6 - BUILD SHARED COMPONENTS
+================================================================
+
+STEP 13. Create components/Nav.jsx
+
+Responsibilities: 
+- Display application name/logo. 
+- Link to Home and feedback form. 
+- Show login/register links when logged out. 
+- Show dashboard/logout controls when logged in. 
+- Use Link or NavLink for internal navigation. 
+- Use AuthContext to decide which navigation items to display.
+
+Use React Router Link/NavLink rather than ordinary anchor tags for
+internal routes, so navigation does not trigger a full page reload.
+
+STEP 14. Create components/Pagination.jsx
+
+Responsibilities: 
+- Display current page and total pages. 
+- Provide Previous and Next controls. 
+- Disable Previous on the first page. 
+- Disable Next on the last page. 
+- Notify the parent when the page changes.
+
+Keep data fetching in AdminDashboardPage or a custom hook. 
+Pagination should primarily handle pagination UI and user interaction.
+
+================================================================ 
+PHASE 7 - BUILD AUTHENTICATION CONTEXT
+================================================================
+
+STEP 15. Create context/AuthContext.jsx
+
+AuthContext shares authentication information between Navbar, ProtectedRoute, login page and dashboard.
+
+Recommended state: - token -> JWT token - admin -> logged-in admin
+information - loading -> initial authentication check status -
+isAuthenticated -> whether a valid session is available
+
+Recommended functions: - login(email, password) - register(name, email,
+password) - logout() - checkAuth() / refreshCurrentAdmin()
+
+A. Initial authentication check 1. Read the saved token. 2. If no token
+exists, set the user as logged out. 3. If a token exists, call the
+current-admin API. 4. If successful, store admin details in state. 5. If
+invalid or expired, clear the session. 6. Finish loading.
+
+B. Login 1. Call the centralized login API. 2. Receive token and admin
+details. 3. Save the token using the selected storage strategy. 4.
+Update AuthContext state. 5. Return the result so the login page can
+navigate or show errors.
+
+C. Registration 1. Call the registration API. 2. Handle the response. 3.
+If registration returns a token and the app signs in immediately, save
+it and update authentication state. 4. Otherwise redirect to login.
+
+D. Logout 1. Clear the saved token. 2. Clear admin state. 3. Update
+isAuthenticated. 4. Navigate to a public page or login page.
+
+Important: - Keep token state and admin state synchronized. - Do not
+treat the mere presence of a localStorage string as proof that a token
+is valid. Validate it with the backend when restoring a session. - Do
+not render protected pages while the initial check is loading. - Avoid
+duplicate /me requests from multiple components.
+
+Storage note: This project currently uses localStorage for JWT storage.
+It is convenient for learning, but JavaScript-accessible storage can be
+exposed by an XSS flaw. For production, consider secure HttpOnly cookies
+and appropriate CSRF protections.
+
+================================================================ PHASE
+8 - BUILD THE APPLICATION PAGES
+================================================================
+
+STEP 16. Complete pages in a logical order
+
+A. HomePage.jsx - Main landing page and application introduction. -
+Links to feedback form and admin login.
+
+B. UserPage.jsx - Feedback form fields: name, age, gender, email and
+feedback. - Validate user input. - Submit feedback to backend. - Show
+loading, success and error messages. - Reset form after successful
+submission when appropriate.
+
+C. AdminRegisterPage.jsx - Collect name, email and password. - Validate
+required fields. - Call registration API or AuthContext register(). -
+Display errors such as duplicate email. - Navigate according to the
+registration flow.
+
+D. AdminLoginPage.jsx - Collect email and password. - Validate inputs. -
+Call AuthContext login(). - Display invalid-credential and network
+errors. - Navigate to saved destination or dashboard after success.
+
+E. AdminDashboardPage.jsx - Fetch feedback records. - Display records in
+a list, table or cards. - Display pending/resolved status. - Allow
+status updates and deletion. - Show pagination. - Handle loading, empty,
+success and error states. - Refresh or update UI after successful
+operations.
+
+STEP 17. Keep responsibilities separate
+
+A page coordinates its UI and page-level behavior. Reusable UI belongs
+in components. Shared authentication belongs in context. HTTP request
+definitions belong in api/. Avoid placing the entire application in one
+huge component.
+
+A useful pattern: Page -> API method -> Backend -> Response -> React
+state -> UI update.
+
+================================================================ PHASE
+9 - CONNECT FRONTEND TO BACKEND
+================================================================
+
+STEP 18. Configure frontend environment variables
+
+Create frontend/.env: VITE_API_URL=http://localhost:8080
+
+The value is the backend origin, not the /api path, because the API
+methods below include /api in their endpoint paths.
+
+Restart Vite after changing .env.
+
+Never put backend secrets in VITE_ variables. They are exposed in the
+browser bundle.
+
+STEP 19. Create src/api/axios.js
+
+Centralize Axios configuration and API methods.
+
+    import axios from "axios";
+
+    // 1. Central Axios instance
+    const api = axios.create({
+      baseURL: import.meta.env.VITE_API_URL || "http://localhost:8080",
+      headers: {
+        "Content-Type": "application/json"
+      }
+    });
+
+    // 2. Request interceptor: attach JWT
+    api.interceptors.request.use(
+      (config) => {
+        const token = localStorage.getItem("token");
+
+        if (token) {
+          config.headers.Authorization = `Bearer ${token}`;
+        }
+
+        return config;
+      },
+      (error) => Promise.reject(error)
+    );
+
+    // 3. Response interceptor
+    api.interceptors.response.use(
+      (response) => response,
+      (error) => Promise.reject(error)
+    );
+
+    // 4. Central API methods
+    export const API = {
+      root: () => api.get("/"),
+
+      feedback: {
+        submit: (data) => api.post("/api/feedback", data)
+      },
+
+      auth: {
+        register: (data) => api.post("/api/auth/register", data),
+        login: (data) => api.post("/api/auth/login", data),
+        me: () => api.patch("/api/auth/me")
+      },
+
+      admin: {
+        getAllFeedback: (params = {}, config = {}) =>
+          api.get("/api/admin", { ...config, params }),
+
+        updateFeedbackStatus: (id, status) =>
+          api.patch(`/api/admin/${id}/status`, { status }),
+
+        deleteFeedback: (id) =>
+          api.delete(`/api/admin/${id}`)
+      }
+    };
+
+    export default api;
+
+Why centralize APIs? - One place for the backend base URL. - One place
+for JWT request configuration. - Reusable endpoint methods. - Easier
+maintenance when endpoint paths change. - Pages do not repeat full URLs.
+
+IMPORTANT URL RULE: This example uses baseURL http://localhost:8080 and
+endpoint paths beginning with /api. Do not put /api in both baseURL and
+endpoint paths, or requests may accidentally become /api/api/….
+
+The current backend uses PATCH /api/auth/me. Keep the frontend method
+aligned with the backend unless both are deliberately changed together.
+
+STEP 20. Understand the request interceptor
+
+The request interceptor runs before Axios sends a request.
+
+Flow: React page / Context -> API method -> Axios request interceptor ->
+Read token from localStorage -> Attach Authorization header -> Backend
+
+Header: Authorization: Bearer
+
+All protected API calls can reuse the same Axios instance instead of
+manually adding the token each time. Public requests work without a
+token.
+
+STEP 21. Understand the response interceptor
+
+The response interceptor runs when the backend responds. It can be used
+for common response processing, error normalization and shared error
+reporting.
+
+Do not blindly remove the token on every HTTP 401. An incorrect login
+password can also return 401 even though the user has no active session.
+Clear the session when a protected request confirms the saved token is
+invalid/expired, or handle that decision in AuthContext.
+
+Avoid automatic redirects without considering which request failed and
+whether the current route is public.
+
+================================================================ PHASE
+10 - USE CENTRALIZED API METHODS
+================================================================
+
+STEP 22. Call API methods from pages/context
+
+Admin login:
+
+    import { API } from "../api/axios";
+
+    const response = await API.auth.login({
+      email: email.trim().toLowerCase(),
+      password
+    });
+
+Feedback submission:
+
+    const response = await API.feedback.submit({
+      name,
+      age,
+      gender,
+      email,
+      feedback
+    });
+
+Admin registration:
+
+    const response = await API.auth.register({
+      name,
+      email,
+      password
+    });
+
+Current admin:
+
+    const response = await API.auth.me();
+
+Fetch feedback with pagination:
+
+    const response = await API.admin.getAllFeedback({
+      page: currentPage,
+      limit: 10
+    });
+
+Update status:
+
+    await API.admin.updateFeedbackStatus(id, "resolved");
+
+Delete feedback:
+
+    await API.admin.deleteFeedback(id);
+
+Use try/catch around asynchronous actions. Display useful, safe error
+messages rather than raw internal server details.
+
+STEP 23. Handle API states in the UI
+
+For every API operation, plan these states: 1. Idle -> request has not
+started. 2. Loading -> request is in progress. 3. Success -> request
+completed. 4. Error -> request failed. 5. Empty -> request succeeded but
+there is no data.
+
+Examples: - Disable submit while the form is submitting. - Show loading
+while dashboard data is fetched. - Show an empty state when there are no
+feedback records. - Show a friendly error if the backend is
+unreachable. - Prevent duplicate clicks during update/delete operations.
+
+================================================================ PHASE
+11 - UNDERSTAND THE COMPLETE AUTHENTICATION FLOW
+================================================================
+
+STEP 24. Login flow
+
+    Admin Login Page
+      -> User enters email and password
+      -> AuthContext.login()
+      -> API.auth.login()
+      -> Axios sends POST /api/auth/login
+      -> Backend validates credentials
+      -> Backend compares password with bcrypt
+      -> Backend returns JWT and admin details
+      -> Frontend saves token
+      -> AuthContext updates state
+      -> Navigate to Admin Dashboard
+
+STEP 25. Protected page loading
+
+    User opens /admin
+      -> ProtectedRoute
+      -> AuthContext loading check
+      -> If no session, redirect to login
+      -> If token exists, call /api/auth/me
+      -> Backend verifies JWT
+      -> Backend returns current admin
+      -> AuthContext updates state
+      -> AdminDashboardPage renders
+
+STEP 26. Protected admin API call
+
+    Admin Dashboard
+      -> API.admin.getAllFeedback()
+      -> Axios request interceptor
+      -> Authorization: Bearer <token>
+      -> Backend auth.middleware.js
+      -> JWT verification
+      -> Admin controller
+      -> MongoDB
+      -> JSON response
+      -> React updates dashboard
+
+Remember: frontend state improves user experience. Backend JWT
+verification protects private data and operations.
+
+================================================================ PHASE
+12 - TEST THE COMPLETE APPLICATION
+================================================================
+
+STEP 27. Start both servers
+
+Terminal 1 - Backend:
+
+    cd backend
+    npm run server
+
+Terminal 2 - Frontend:
+
+    cd frontend
+    npm run dev
+
+Confirm: - MongoDB is connected. - Backend listens on port 8080. -
+Frontend runs at the Vite URL, commonly port 5173. - Backend CORS allows
+the exact frontend origin.
+
+
+================================================================ 
+PHASE 13 - IMPROVEMENTS FOR PRODUCTION
+================================================================
+
+STEP 34. Improve forms
+
+-   Validate required fields.
+-   Trim strings before submission.
+-   Validate email format and age range.
+-   Show field-specific errors.
+-   Disable buttons during submission.
+-   Prevent duplicate submissions.
+-   Provide accessible labels and error messages.
+
+STEP 35. Improve accessibility and usability
+
+-   Use semantic HTML.
+-   Associate labels with inputs.
+-   Support keyboard navigation.
+-   Provide visible focus styles.
+-   Use buttons for actions and links for navigation.
+-   Add useful alt text to meaningful images.
+-   Maintain sufficient contrast.
+-   Make layouts responsive for mobile, tablet and desktop.
+
+STEP 36. Improve reliability
+
+-   Handle network errors.
+-   Handle 401 and 403 distinctly.
+-   Avoid unnecessary duplicate API calls.
+-   Cancel or ignore stale requests when appropriate.
+-   Keep pagination synchronized with fetched data.
+-   Confirm destructive deletion.
+-   Keep loading, error and empty states consistent.
+
+STEP 37. Prepare for deployment
+
+-   Set the production VITE_API_URL.
+-   Configure backend CORS for the deployed frontend origin.
+-   Never expose secrets in VITE_ variables.
+-   Build using npm run build.
+-   Test using npm run preview.
+-   Configure hosting to serve index.html for client-side routes.
+-   Use HTTPS for frontend and backend.
+-   Review token storage and session security.
+-   Test the deployed application.
+
+================================================================ 
+FINAL FRONTEND REQUEST FLOW - QUICK REVISION
+================================================================
+
+APPLICATION STARTUP:
+
+    main.jsx
+      -> BrowserRouter
+      -> AuthProvider
+      -> App.jsx
+      -> Nav.jsx
+      -> AppRouter.jsx
+      -> Page component
+
+PUBLIC FEEDBACK:
+
+    UserPage.jsx
+      -> API.feedback.submit()
+      -> Axios
+      -> POST /api/feedback
+      -> Backend route
+      -> Backend controller
+      -> Feedback model
+      -> MongoDB
+      -> Response
+      -> UI update
+
+ADMIN LOGIN:
+
+    AdminLoginPage.jsx
+      -> AuthContext.login()
+      -> API.auth.login()
+      -> Axios
+      -> POST /api/auth/login
+      -> Backend authentication
+      -> JWT + admin response
+      -> Save token
+      -> Update AuthContext
+      -> Navigate to dashboard
+
+PROTECTED PAGE:
+
+    /admin
+      -> ProtectedRoute
+      -> AuthContext
+      -> Check token/session
+      -> API.auth.me()
+      -> Backend verifies JWT
+      -> AuthContext updates admin
+      -> AdminDashboardPage renders
+
+ADMIN DASHBOARD:
+
+    AdminDashboardPage.jsx
+      -> API.admin.getAllFeedback()
+      -> Axios request interceptor
+      -> Attach Bearer token
+      -> Backend auth middleware
+      -> Admin controller
+      -> Feedback model
+      -> MongoDB
+      -> Response
+      -> Update dashboard UI
+
+CORE FRONTEND ARCHITECTURE:
+
+    Page
+      -> Context (when shared state is needed)
+      -> API method
+      -> Axios instance
+      -> Backend endpoint
+      -> Response
+      -> React state update
+      -> UI re-render
+
+CORE RESPONSIBILITIES:
+
+    main.jsx       -> Entry point and providers
+    App.jsx        -> Common application layout
+    routes/        -> Navigation and route protection
+    pages/         -> Full page screens
+    components/    -> Reusable UI
+    context/       -> Shared application state
+    api/           -> Backend communication
+    assets/        -> Static resources
+
+END OF DOCUMENT

@@ -1,0 +1,990 @@
+BACKEND DEVELOPMENT WORKFLOW Feedback Management System | Node.js + Express + MongoDB + JWT
+================================================================
+
+Purpose
+This document records the complete backend development sequence, from
+project initialization to API testing and frontend integration. 
+Use it as a reusable workflow for future MERN applications.
+
+TECH STACK
+-   Node.js
+-   Express.js
+-   MongoDB
+-   Mongoose
+-   dotenv
+-   bcrypt
+-   jsonwebtoken (JWT)
+-   cors
+-   nodemon
+
+IMPORTANT IMPLEMENTATION RULES
+
+1.  This project uses ES Modules throughout.
+2.  Do not mix require/module.exports with import/export.
+3.  Load environment variables before importing modules that read them.
+4.  Connect to MongoDB successfully BEFORE starting the HTTP server.
+5.  Keep routes thin: routes -> middleware (when needed) -> controller.
+6.  Never store plain-text passwords or return password hashes.
+7.  Never hardcode database URLs, JWT secrets, or production
+    credentials.
+8.  Do not commit .env, node_modules, or secrets to Git.
+
+================================================================ 
+PHASE 1 - CREATE AND INITIALIZE THE BACKEND
+================================================================
+
+STEP 1. Create the backend folder
+Create/open the project and move into the backend directory:
+cmd: cd backend
+
+STEP 2. Initialize npm
+cmd: npm init -y
+
+This creates package.json and initializes the Node.js project.
+
+STEP 3. Install dependencies
+cmd: npm install express mongoose dotenv bcrypt cors jsonwebtoken
+
+Install nodemon as a development dependency:
+cmd: npm install --save-dev nodemon
+
+What each package does:- 
+express -> HTTP server, routes and middleware,
+mongoose -> MongoDB connection, schemas and models,
+dotenv -> Loads environment variables from .env, 
+bcrypt -> Hashes and compares passwords,
+cors -> Allows requests from the frontend origin,
+jsonwebtoken -> Creates and verifies JWT tokens,
+nodemon -> Restarts the server automatically during development
+
+STEP 4. Enable ES Modules
+Run: npm pkg set type="module"
+
+Now use: import express from “express”; 
+         export default app;
+Do not use: 
+         const express = require(“express”); 
+         module.exports = app;
+
+STEP 5. Configure package.json scripts
+Inside package.json, ensure scripts contains:
+    "scripts": {
+      "start": "node server.js",
+      "server": "nodemon server.js"
+    }
+-   npm start -> Runs the server normally
+-   npm run server -> Runs the server with automatic restart
+
+================================================================ 
+PHASE 2 - CREATE THE PROJECT FOLDER STRUCTURE
+================================================================
+
+Create this structure before writing the main application code:
+# Project Structure
+```
+backend/
+├── config
+│   └── db.js
+├── controllers
+│   ├── admin.auth.controller.js
+│   ├── admin.controller.js
+│   └── feedback.controller.js
+├── middleware
+│   ├── auth.middleware.js
+│   └── error.middleware.js
+├── models
+│   ├── admin.model.js
+│   └── feedback.model.js
+├── routes
+│   ├── admin.auth.route.js
+│   ├── admin.route.js
+│   └── feedback.route.js
+├── package-lock.json
+├── package.json
+├── server.js
+└── steps.txt
+```
+Responsibilities: - 
+config/ -> Database and external configuration,
+models/ -> MongoDB document structure and schema rules,
+controllers/ -> Business logic and request/response handling,
+middleware/ -> Authentication, authorization and common request processing,
+routes/ -> API endpoint definitions and middleware attachment,
+app.js -> Express app, global middleware and route registration - server.js -> Environment setup, database connection and server startup
+
+==> Keep database connection logic out of controllers. Keep business logic out of route files.
+
+================================================================ 
+PHASE 3 - ENVIRONMENT VARIABLES AND GIT SAFETY
+================================================================
+
+STEP 6. Create the .env file
+Example:
+    PORT=8080
+    MONGO_URL=mongodb://127.0.0.1:27017/feedback_management
+    JWT_SECRET=replace_with_a_long_random_secret
+    CLIENT_URL=http://localhost:5173
+
+Use your actual MongoDB Atlas connection string if using Atlas.
+
+Notes: - Vite commonly runs on port 5173; use the actual frontend origin.
+Never share or commit the real .env file.
+Use a long, random
+JWT secret in real projects.
+Do not put secrets in frontend environment variables.
+
+STEP 7. Create .env.example
+Add variable names with safe placeholder values:
+    PORT=8080
+    MONGO_URL=your_mongodb_connection_string
+    JWT_SECRET=your_jwt_secret
+    CLIENT_URL=http://localhost:5173
+
+This tells another developer which environment variables are required without revealing your credentials.
+
+STEP 8. Create .gitignore
+
+Add:
+    node_modules/
+    .env
+    .env.*
+    !.env.example
+    npm-debug.log*
+    .DS_Store
+
+================================================================ 
+PHASE 4 - DATABASE CONNECTION
+================================================================
+
+STEP 9. Create config/db.js
+Use Mongoose to connect to MongoDB.
+  import mongoose from "mongoose";
+    export const connectDB = async () => {
+      try {
+        await mongoose.connect(process.env.MONGO_URL);
+        console.log("Database Connected Successfully");
+      } catch (error) {
+        console.error("Database connection failed:", error.message);
+        throw error;
+      }
+    };
+Why this structure? 
+- connectDB() is reusable. 
+- async/await ensures the connection completes before startup continues. 
+- throw error allows server.js to stop startup if the database is unavailable.
+
+Do not export a connection promise and then start listening before checking it. 
+The application should not accept requests if its required database is unavailable.
+
+================================================================ 
+PHASE 5 - CREATE THE EXPRESS APPLICATION
+================================================================
+
+STEP 10. Create server.js
+server.js creates and configures the Express application.
+basic flow for every express app:-
+
+import express from "express";
+const app = express();
+
+/* BASE ROUTE */
+app.get("/", (req, res) => {
+  res.send({ msg: "Welcome to MIS! Book your appointment here." });
+});
+
+app.listen(8000, async () => {
+    connectDB()
+    console.log(`🚀 Server running on port 8000`);
+  });
+
+Middleware order matters: 
+1. CORS 
+2. Body parsers 
+3. Base route and API routes 
+4. 404 handler 
+5. Error handler, if using a centralized error middleware
+
+
+STEP 12. Run the backend
+cmd: npm run server
+
+Expected logs:
+    Database Connected Successfully
+    Server running on port 8080
+
+Test in browser or Postman: GET http://localhost:8080/
+
+Expected response:
+    {
+      "success": true,
+      "msg": "Welcome to Our Server. OK"
+    }
+
+If MongoDB fails, fix the connection string, network access, credentials
+or database service before continuing.
+
+================================================================ 
+PHASE 6 - CREATE MONGOOSE MODELS
+================================================================
+
+STEP 13. Create models/Admin.model.js
+
+Create the Admin schema.
+
+Recommended fields: 
+      - name -> String, required, trimmed 
+      - email -> String, required, unique, lowercase, trimmed 
+      - password -> String, required, select: false - timestamps -> createdAt and updatedAt
+
+Example:
+    import mongoose from "mongoose";
+
+    const adminSchema = new mongoose.Schema(
+      {
+        name: {
+          type: String,
+          required: true,
+          trim: true
+        },
+        email: {
+          type: String,
+          required: true,
+          unique: true,
+          lowercase: true,
+          trim: true
+        },
+        password: {
+          type: String,
+          required: true,
+          select: false
+        }
+      },
+      { timestamps: true }
+    );
+    const Admin = mongoose.model("Admin", adminSchema);
+    export default Admin;
+
+Important: 
+- A unique index helps prevent duplicate emails, but duplicate-key errors should still be handled in the controller.
+- select: false helps prevent accidental password selection. 
+- Never send the password hash in an API response.
+
+STEP 14. Create models/Feedback.model.js
+
+Create the Feedback schema.
+Fields used by this application: 
+        - name -> String, required 
+        - age -> Number, required 
+        - gender -> String, required 
+        - email -> String, required 
+        - feedback -> String, required 
+        - status -> String, default: “pending” 
+        - timestamps -> createdAt and updatedAt
+
+Example:
+    import mongoose from "mongoose";
+    const feedbackSchema = new mongoose.Schema(
+      {
+        name: {
+          type: String,
+          required: true,
+          trim: true
+        },
+        age: {
+          type: Number,
+          required: true,
+          min: 1
+        },
+        gender: {
+          type: String,
+          required: true,
+          trim: true
+        },
+        email: {
+          type: String,
+          required: true,
+          lowercase: true,
+          trim: true
+        },
+        feedback: {
+          type: String,
+          required: true,
+          trim: true
+        },
+        status: {
+          type: String,
+          enum: ["pending", "resolved"],
+          default: "pending"
+        }
+      },
+      { timestamps: true }
+    );
+    const Feedback = mongoose.model("Feedback", feedbackSchema);
+    export default Feedback;
+
+Model responsibility: A model defines how data is stored and provides
+methods to create, find, update and delete MongoDB documents.
+
+================================================================ 
+PHASE 7 - BUILD FEEDBACK APIs
+================================================================
+
+STEP 15. Create controllers/feedback.controller.js
+Implement the public feedback submission controller.
+
+Main responsibility: 
+1. Read name, age, gender, email and feedback from req.body. 
+2. Validate required fields and their types. 
+3. Create a Feedback document. 
+4. Save it to MongoDB. 
+5. Return a success response and the saved document. 
+6. Handle validation/database errors.
+
+STEP 16. Create routes/feedback.route.js
+Define the endpoint and connect it to the controller.
+
+    import express from "express";
+    import { submitFeedback } from "../controllers/feedback.controller.js";
+
+    const router = express.Router();
+    router.post("/", submitFeedback);
+    export default router;
+
+Request flow:
+    POST /api/feedback
+        -> feedback.route.js
+        -> feedback.controller.js
+        -> Feedback model
+        -> MongoDB
+        -> JSON response
+
+This endpoint is public; no JWT is required.
+
+================================================================ 
+PHASE 8 - BUILD ADMIN AUTHENTICATION
+================================================================
+
+STEP 17. Create controllers/auth.controller.js
+Implement registration, login and current-admin profile logic.
+
+A. Register admin 
+   1. Read name, email and password. 
+   2. Validate the request body. 
+   3. Normalize email (trim and lowercase). 
+   4. Check whetherthe email already exists. 
+   5. Hash the password using bcrypt. 
+   6. Save theadmin in MongoDB. 
+   7. Create a JWT containing the admin ID. 
+   8. Returntoken and safe admin details only.
+
+B. Login admin 
+   1. Read email and password. 
+   2. Validate both fields. 
+   3. Find the admin by normalized email. 
+   4. Explicitly select the password hash if the schema uses select: false. 
+   5. Compare the entered password with bcrypt.compare(). 
+   6. If invalid, return 401 Unauthorized. 
+   7. If valid, create a JWT and return safe admin details.
+
+C. Get current admin 
+   1. Read the authenticated admin ID from req.user.
+   2. Find that admin in MongoDB. 
+   3. Return only id, name and email. 
+   4. Return 404 if the admin no longer exists.
+
+Security notes: 
+- Use bcrypt.hash(password, saltRounds), commonly 10 or higher. 
+- Use bcrypt.compare(plainPassword, storedHash) during login. 
+- Never encrypt passwords reversibly; hash them. 
+- Never return password or password hash. 
+- Use process.env.JWT_SECRET to sign tokens. 
+- Set a sensible token expiry, for example “7d”. 
+- Do not hardcode the secret in source code. 
+- Return 409 for an already-registered email and 401 for invalid login.
+
+JWT creation example:
+    jwt.sign(
+      { id: admin._id },
+      process.env.JWT_SECRET,
+      { expiresIn: "7d" }
+    );
+
+STEP 18. Create middleware/auth.middleware.js
+The authentication middleware protects private routes.
+Responsibilities: 
+   1. Read the Authorization header. 
+   2. Check that it uses the Bearer token format. 
+   3. Extract the token. 
+   4. Verify it using jwt.verify() and JWT_SECRET. 
+   5. Attach the verified payload to req.user.
+   6. Call next() if valid. 
+   7. Return 401 if missing, invalid or expired.
+
+Expected header: Authorization: Bearer <JWT_TOKEN>
+Conceptual flow:
+    Client request
+        -> auth.middleware.js
+        -> jwt.verify()
+        -> req.user = decoded payload
+        -> next()
+        -> controller
+
+- The middleware verifies identity. 
+- The controller performs the requested business operation. 
+- For role-based applications, add a separate authorization middleware to check roles/permissions.
+
+STEP 19. Create routes/auth.route.js
+Connect public and protected authentication endpoints.
+    
+    import express from "express";
+    import {
+      registerAdmin,
+      loginAdmin,
+      getCurrentAdmin
+    } from "../controllers/auth.controller.js";
+    import authMiddleware from "../middleware/auth.middleware.js";
+
+    const router = express.Router();
+
+    router.post("/register", registerAdmin);
+    router.post("/login", loginAdmin);
+    router.patch("/me", authMiddleware, getCurrentAdmin);
+
+    export default router;
+
+Authentication request flow:
+    POST /api/auth/register
+        -> auth.route.js
+        -> auth.controller.js
+        -> Admin model
+        -> bcrypt hash
+        -> JWT creation
+        -> response
+
+    POST /api/auth/login
+        -> auth.route.js
+        -> auth.controller.js
+        -> Admin model
+        -> bcrypt comparison
+        -> JWT creation
+        -> response
+
+    PATCH /api/auth/me
+        -> auth.route.js
+        -> auth.middleware.js
+        -> auth.controller.js
+        -> Admin model
+        -> response
+
+================================================================ 
+PHASE 9 - BUILD ADMIN FEEDBACK MANAGEMENT APIs
+================================================================
+
+STEP 20. Create controllers/admin.controller.js
+Implement the admin operations.
+
+A. Get all feedback 
+   1. Read page and limit from query parameters. 
+   2. Validate and set safe defaults. 
+   3. Calculate skip = (page - 1) * limit.
+   4. Fetch feedback documents using sort, skip and limit. 
+   5. Count total documents. 
+   6. Calculate totalPages and pagination flags. 
+   7. Return data and pagination metadata.
+
+Example pagination query: GET /api/admin?page=1&limit=10
+
+B. Update feedback status 
+   1. Read feedback ID from req.params.id. 
+   2. Read status from req.body. 
+   3. Validate the MongoDB ID. 
+   4. Allow only permitted status values, such as pending/resolved. 
+   5. Update the matching feedback document. 
+   6. Return the updated document. 
+   7. Return 404 if it does not exist.
+
+C. Delete feedback 
+   1. Read ID from req.params.id. 
+   2. Validate the ID. 
+   3. Delete the matching feedback document. 
+   4. Return success if deleted. 
+   5. Return 404 if no document was found.
+
+Recommended status update approach: Use findByIdAndUpdate() with { new: true, runValidators: true } 
+so the updated document is returned and schema validators run.
+
+STEP 21. Create routes/admin.route.js
+Attach authentication middleware before every protected admin controller.
+
+    import express from "express";
+    import {
+      getAllFeedback,
+      updateFeedbackStatus,
+      deleteFeedback
+    } from "../controllers/admin.controller.js";
+    import authMiddleware from "../middleware/auth.middleware.js";
+
+    const router = express.Router();
+
+    router.get("/", authMiddleware, getAllFeedback);
+    router.patch("/:id/status", authMiddleware, updateFeedbackStatus);
+    router.delete("/:id", authMiddleware, deleteFeedback);
+
+    export default router;
+
+Request flow:
+    GET /api/admin
+        -> admin.route.js
+        -> auth.middleware.js
+        -> admin.controller.js
+        -> Feedback model
+        -> MongoDB
+        -> response
+
+    PATCH /api/admin/:id/status
+        -> admin.route.js
+        -> auth.middleware.js
+        -> admin.controller.js
+        -> Feedback model
+        -> MongoDB
+        -> response
+
+    DELETE /api/admin/:id
+        -> admin.route.js
+        -> auth.middleware.js
+        -> admin.controller.js
+        -> Feedback model
+        -> MongoDB
+        -> response
+
+IMPORTANT: Authentication middleware protects the routes, but it does not automatically make 
+every authenticated user an admin. If the application later supports multiple account types, 
+add role/permission checks before admin operations.
+
+================================================================ 
+PHASE 10 - COMPLETE API ENDPOINT LIST
+================================================================
+
+The current implementation contains 8 endpoints:
+
+  No.   Method   Endpoint                Access
+  ----- -------- ----------------------- --------------
+  1     GET      /                       Public
+  2     POST     /api/feedback           Public
+  3     POST     /api/auth/register      Public
+  4     POST     /api/auth/login         Public
+  5     PATCH    /api/auth/me            JWT required
+  6     GET      /api/admin              JWT required
+  7     PATCH    /api/admin/:id/status   JWT required
+  8     DELETE   /api/admin/:id          JWT required
+
+Base URL:  http://localhost:8080
+
+================================================================ 
+PHASE 11 - TEST ALL APIs IN POSTMAN / THUNDER CLIENT
+================================================================
+
+Before testing: 
+   1. Start MongoDB / confirm Atlas connection. 
+   2. Start backend using : npm run server. 
+   3. Confirm the server is listening on port 8080. 
+   4. Use JSON body format for POST/PATCH requests where a body is required. 
+   5. For private endpoints, add the JWT as a Bearer token.
+
+TEST 1 - BASE ROUTE
+Method: GET
+URL: http://localhost:8080/
+Authentication: None
+
+Expected response:
+    {
+      "success": true,
+      "msg": "Welcome to Our Server. OK"
+    }
+
+TEST 2 - SUBMIT FEEDBACK
+Method: POST
+URL: http://localhost:8080/api/feedback
+Authentication: None
+Body -> raw -> JSON:
+    {
+      "name": "Rahul Sharma",
+      "age": 22,
+      "gender": "Male",
+      "email": "rahul.sharma@gmail.com",
+      "feedback": "Excellent experience. The application is easy to use and has a clean interface."
+    }
+
+Expected response shape:
+    {
+      "success": true,
+      "message": "Feedback Submitted Successfully",
+      "data": {
+        "name": "Rahul Sharma",
+        "age": 22,
+        "gender": "Male",
+        "email": "rahul.sharma@gmail.com",
+        "feedback": "Excellent experience. The application is easy to use and has a clean interface.",
+        "status": "pending",
+        "_id": "generated_mongodb_id",
+        "createdAt": "timestamp",
+        "updatedAt": "timestamp"
+      }
+    }
+
+TEST 3 - REGISTER ADMIN
+Method: POST
+URL: http://localhost:8080/api/auth/register
+Authentication: None
+Body -> raw -> JSON:
+    {
+      "name": "Admin User",
+      "email": "admin@gmail.com",
+      "password": "Use_A_Strong_Test_Password"
+    }
+
+Expected response shape:
+    {
+      "message": "Admin registered successfully",
+      "token": "<JWT_TOKEN>",
+      "admin": {
+        "id": "generated_admin_id",
+        "name": "Admin User",
+        "email": "admin@gmail.com"
+      }
+    }
+
+Check: 
+  - Admin is saved in MongoDB. 
+  - Password is hashed in the database. 
+  - Password/hash is not present in the response. 
+  - Token is returned. 
+  - Registering the same email again should return a conflict response.
+
+TEST 4 - ADMIN LOGIN
+Method: POST
+URL: http://localhost:8080/api/auth/login
+Authentication: None
+Body -> raw -> JSON:
+    {
+      "email": "admin@gmail.com",
+      "password": "Use_A_Strong_Test_Password"
+    }
+
+Expected response shape:
+    {
+      "message": "Login successful",
+      "token": "<JWT_TOKEN>",
+      "admin": {
+        "id": "generated_admin_id",
+        "name": "Admin User",
+        "email": "admin@gmail.com"
+      }
+    }
+
+Check: 
+  - Correct password should log in. 
+  - Incorrect password should return 401. 
+  - Unknown email should return a safe authentication error. 
+  - Response must not contain the password hash.
+
+TEST 5 - GET CURRENT ADMIN
+Current implementation: 
+Method: PATCH
+URL: http://localhost:8080/api/auth/me
+Authentication: Bearer Token
+Postman: Authorization -> Bearer Token -> paste the token received fromlogin.
+
+Expected response shape:
+    {
+      "admin": {
+        "id": "generated_admin_id",
+        "name": "Admin User",
+        "email": "admin@gmail.com"
+      }
+    }
+
+Check: 
+  - Request without token should return 401. 
+  - Invalid or expired token should return 401. 
+  - Valid token should return the logged-in admin. 
+  - If changing this endpoint to GET /api/auth/me, update route and client code.
+
+TEST 6 - GET ALL FEEDBACK (ADMIN)
+Method: GET
+URL: http://localhost:8080/api/admin
+Optional pagination: http://localhost:8080/api/admin?page=1&limit=10
+Authentication: Bearer Token
+
+Expected response shape:
+    {
+      "data": [
+        {
+          "_id": "feedback_id",
+          "name": "Alex Johnson",
+          "age": 28,
+          "gender": "Other",
+          "email": "alex.johnson@gmail.com",
+          "feedback": "Good overall experience. The feedback submission process works smoothly.",
+          "status": "resolved",
+          "createdAt": "timestamp",
+          "updatedAt": "timestamp"
+        },
+        {
+          "_id": "feedback_id",
+          "name": "Priya Verma",
+          "age": 24,
+          "gender": "Female",
+          "email": "priya.verma@gmail.com",
+          "feedback": "The design is very user-friendly.",
+          "status": "pending",
+          "createdAt": "timestamp",
+          "updatedAt": "timestamp"
+        }
+      ],
+      "pagination": {
+        "totalItems": 8,
+        "totalPages": 1,
+        "currentPage": 1,
+        "limit": 10,
+        "hasNextPage": false,
+        "hasPrevPage": false
+      }
+    }
+
+Check: 
+  - Feedback records are returned from MongoDB. 
+  - Pagination values are correct. 
+  - Newest records can be sorted first. 
+  - Request without a token should return 401.
+
+TEST 7 - UPDATE FEEDBACK STATUS
+Method: PATCH
+URL: http://localhost:8080/api/admin/FEEDBACK_ID/status
+Replace FEEDBACK_ID with an actual feedback document ID.
+Authentication: Bearer Token
+Body -> raw -> JSON:
+    {
+      "status": "resolved"
+    }
+
+Expected response shape:
+    {
+      "message": "Feedback status updated",
+      "data": {
+        "_id": "feedback_id",
+        "name": "Alex Johnson",
+        "age": 28,
+        "gender": "Other",
+        "email": "alex.johnson@gmail.com",
+        "feedback": "Good overall experience. The feedback submission process works smoothly.",
+        "status": "resolved",
+        "createdAt": "timestamp",
+        "updatedAt": "timestamp"
+      }
+    }
+
+Check: 
+  - Valid status is saved. 
+  - Invalid status is rejected. 
+  - Invalid ID is handled safely. 
+  - Nonexistent feedback returns 404. 
+  - Updated document is returned.
+
+TEST 8 - DELETE FEEDBACK
+Method: DELETE
+URL: http://localhost:8080/api/admin/FEEDBACK_ID
+Replace FEEDBACK_ID with an actual feedback document ID.
+Authentication: Bearer Token
+Body: None
+
+Expected response:
+    {
+      "message": "Feedback deleted successfully"
+    }
+
+Check: 
+  - The record is deleted from MongoDB. 
+  - Deleting a nonexistent record returns 404. 
+  - Request without a token returns 401.
+
+IMPORTANT TESTING PRACTICE:- 
+- Use the token returned by your own login request. 
+- Do not copy old or expired tokens into permanent notes. 
+- Never save real passwords, JWTs, or secrets in this document, screenshots, Git repositories or shared collections.
+
+================================================================ 
+PHASE 12 - CONNECT THE FRONTEND
+================================================================
+
+STEP 22. Configure CORS
+The backend must allow requests from the frontend’s actual origin.
+For example, 
+if Vite runs on: http://localhost:5173
+Set: CLIENT_URL=http://localhost:5173
+
+The CORS configuration in server.js should use that value.
+
+- During local development, frontend and backend usually have different ports, so the browser treats them as different origins. 
+- CORS allows the frontend origin to make permitted requests from.
+- And axios at frontend side allow backend to connect with frontend
+
+Do not use unrestricted origins in production when credentials or protected resources are involved. 
+Configure only trusted frontend origins.
+
+STEP 23. Configure Axios in the frontend
+Example frontend file: src/api/axios.js
+
+    import axios from "axios";
+    const api = axios.create({
+      baseURL: import.meta.env.VITE_API_URL || "http://localhost:8080/api"
+    });
+    api.interceptors.request.use((config) => {
+      const token = localStorage.getItem("token");
+
+      if (token) {
+        config.headers.Authorization = `Bearer ${token}`;
+      }
+
+      return config;
+    });
+
+    export default api;
+
+Frontend .env example: VITE_API_URL=http://localhost:8080/api
+
+
+================================================================ 
+Extra :- PHASE 13 - IMPROVEMENTS FOR A MORE RELIABLE BACKEND
+================================================================
+
+STEP 25. Add consistent validation
+
+Validate incoming data at the API boundary: 
+- Required fields are present. 
+- Strings are not empty after trimming. 
+- Email format is checked. 
+- Age is a valid permitted number. 
+- Status is in the allowed enum. 
+- MongoDB IDs are valid before database operations. 
+- Pagination page/limit are positive and capped to a safe maximum.
+- Mongoose validation is useful, but request validation should also produce clear client-facing errors.
+
+STEP 26. Use consistent HTTP status codes
+
+Suggested status codes: 
+- 200 OK -> successful read/update/delete response 
+- 201 Created -> successful resource creation 
+- 400 Bad Request -> invalid input 
+- 401 Unauthorized -> missing/invalid authentication 
+- 403 Forbidden -> authenticated but not permitted 
+- 404 Not Found -> resource or route not found 
+- 409 Conflict -> duplicate email or conflicting resource 
+- 500 Server Error -> unexpected server-side failure
+
+Choose and keep a consistent response format, for example:
+
+    {
+      "success": false,
+      "message": "Clear error description"
+    }
+
+Do not expose stack traces, database internals or secrets to clients.
+
+STEP 27. Add centralized error handling
+
+Recommended: 
+-Create middleware/error.middleware.js. 
+- Pass unexpected errors to next(error). 
+- Register the error handler after routes and the 404 handler. 
+- Log useful details on the server. 
+- Return safe JSON messages to the client.
+
+STEP 28. Improve security
+-   Keep .env out of Git.
+-   Use strong, private JWT secrets.
+-   Hash passwords with bcrypt.
+-   Never return password hashes.
+-   Validate and sanitize user input where appropriate.
+-   Add rate limiting to login and registration endpoints.
+-   Consider helmet for common HTTP security headers.
+-   Restrict CORS to trusted origins.
+-   Avoid leaking detailed internal errors.
+-   Use HTTPS in production.
+-   Add role/permission checks if more than one type of account exists.
+-   Keep dependencies updated and review security advisories.
+
+STEP 29. Improve admin listing Useful future additions: 
+- Search by name/email. - Filter by feedback status. 
+- Filter by date range. 
+- Sort by newest/oldest. 
+- Pagination with a maximum limit. 
+- Dashboard counts (total, pending, resolved).
+- Add only the features the application needs; keep the initial implementation simple and testable.
+
+
+================================================================ FINAL
+REQUEST FLOW - QUICK REVISION
+================================================================
+
+PUBLIC FEEDBACK:
+
+    Frontend Form
+        -> POST /api/feedback
+        -> feedback.route.js
+        -> feedback.controller.js
+        -> Feedback.model.js
+        -> MongoDB
+        -> Response
+
+ADMIN REGISTER / LOGIN:
+
+    Frontend
+        -> /api/auth/register OR /api/auth/login
+        -> auth.route.js
+        -> auth.controller.js
+        -> Admin.model.js
+        -> bcrypt
+        -> JWT
+        -> Response
+
+PROTECTED ADMIN REQUEST:
+
+    Frontend
+        -> Axios attaches Bearer token
+        -> /api/admin
+        -> admin.route.js
+        -> auth.middleware.js
+        -> admin.controller.js
+        -> Feedback.model.js
+        -> MongoDB
+        -> Response
+
+CORE ARCHITECTURE TO REMEMBER:
+
+    Route
+      -> Middleware (if required)
+      -> Controller
+      -> Model
+      -> Database
+      -> Controller response
+      -> Client
+
+SERVER STARTUP:
+
+    server.js
+      -> Load environment variables
+      -> Connect to MongoDB
+      -> Start Express listener
+
+APP CONFIGURATION:
+
+    app.js
+      -> Create Express app
+      -> Configure CORS
+      -> Configure body parsers
+      -> Register routes
+      -> Register 404 handler
+      -> Register error handler
+
+END OF DOCUMENT

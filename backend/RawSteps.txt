@@ -1,0 +1,308 @@
+
+backend 
+1. npm init -y
+2. npm i express nodemon dotenv bcrypt cors jsonwebtoken mongoose
+   ES6 module :-  npm pkg set type="module" 
+3. script in package.json
+    "start": "node server.js",
+    "server": "nodemon server.js"
+4. basic server run 
+const express = require("express");
+
+
+const app = express();
+
+/* BASE ROUTE */
+app.get("/", (req, res) => {
+  res.send({ msg: "Welcome to MIS! Book your appointment here." });
+});
+
+
+app.listen(8000, async () => {
+    console.log(`🚀 Server running on port 8000`);
+  });
+
+  
+5. use this where ever we use .env value => require("dotenv").config(); 
+
+6. connect db 
+ config => db.js
+ const mongoose = require("mongoose");
+require("dotenv").config();
+
+const connection = mongoose.connect(process.env.MONGO_URL);
+
+module.exports = {
+    connection
+}
+in server .js 
+import => const {connection} = require("./config/db")
+server.js will be like this 
+
+const express = require("express");
+require("dotenv").config();
+
+const {connection} = require("./config/db")
+
+const app = express();
+const PORT = process.env.PORT || 8080;
+
+/* BASE ROUTE */
+app.get("/", (req, res) => {
+  res.send({ msg: "Welcome to MIS! Book your appointment here." });
+});
+
+
+app.listen(PORT, async () => {
+    try {
+      await connection;
+      console.log("✅ Database Connected Successfully");
+    } catch (error) {
+      console.error("❌ Database connection failed:", error);
+    }
+  
+    console.log(`🚀 Server running on port ${PORT}`);
+  });
+
+7. now create a Admin models 
+8. now create a feedback models
+9. now create a feedback.controller.js and feedback.route.js
+10. now create a admin.controller.js and admin.route.js
+11. now create a auth.controller.js => auth.middleware.js => auth.route.js but actula flow oppostie hoga route=> middleware=> controller
+12. now create app.js create exprress on it and add app.js to server.js 
+13. app.js contain all routes and middleware 
+14. connect frontend through cors
+
+
+1. Complete API endpoint list
+You currently have 8 API endpoints.
+#	Method	Endpoint	            Authentication
+1	GET	    /	                    Public
+2	POST	  /api/feedback	        Public
+3	POST	  /api/auth/register    Public
+4	POST	  /api/auth/login	      Public
+5	PATCH	  /api/auth/me	        JWT required
+6	GET	    /api/admin	          JWT required
+7	PATCH	  /api/admin/:id/status	JWT required
+8	DELETE	/api/admin/:id	      JWT required
+
+Api Test 
+1. GET => http://localhost:8080/
+response 
+{
+  "msg": "Welcome to Our Server. OK"
+}
+
+2. POST => http://localhost:8080/api/feedback/
+body => json {
+  "name": "Rahul Sharma",
+  "age": 22,
+  "gender": "Male",
+  "email": "rahul.sharma@gmail.com",
+  "feedback": "Excellent experience. The application is easy to use and has a clean interface."
+}
+
+response 
+{
+  "success": true,
+  "message": "Feedback Submitted Successfully",
+  "data": {
+    "name": "Rahul Sharma",
+    "age": 22,
+    "gender": "Male",
+    "email": "rahul.sharma@gmail.com",
+    "feedback": "Excellent experience. The application is easy to use and has a clean interface.",
+    "status": "pending",
+    "_id": "6b16673bfa7ea2761596703a",
+    "createdAt": "2026-12-07T07:58:51.763Z",
+    "updatedAt": "2026-12-07T07:58:51.763Z",
+    "__v": 0
+  }
+}
+
+3. POST => http://localhost:8080/api/auth/register
+{
+  "name": "Admin User",
+  "email": "admin@gmail.com",
+  "password": "Admin@123"
+}
+response 
+{
+  "message": "Admin registered successfully",
+  "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6IjZiMTY2ZjFlZTQ5NDQ1MzkzZmQ5N2Q5NCIsImlhdCI6MTc5NjYzMjM1MCwiZXhwIjoxNzk3MjM3MTUwfQ.LvpP4NXiHPCXCpxYmDVyH3gc8SBYz7HFtMfkoiEQmbs",
+  "admin": {
+    "id": "6b166f1ee49445393fd97d94",
+    "name": "Admin User",
+    "email": "admin@gmail.com"
+  }
+}
+
+4. POST => http://localhost:8080/api/auth/login
+{
+  "email": "admin@gmail.com",
+  "password": "Admin@123"
+}
+response 
+{
+  "message": "Login successful",
+  "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6IjZiMTY3M2MwNDIyMTZjNzYxNGI0OGRlYSIsImlhdCI6MTc5NjYzMzc1OCwiZXhwIjoxNzk3MjM4NTU4fQ.SpjU0bAeY7lSe159Q4obLZ4CacWIdNEnIA6B5zd6_gQ",
+  "admin": {
+    "id": "6b1673c042216c7614b48dea",
+    "name": "Admin User",
+    "email": "admin@gmail.com"
+  }
+}
+
+5. PATCH=> http://localhost:8080/api/auth/me
+Auth => Bearer => Token => eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6IjZiMTY3M2MwNDIyMTZjNzYxNGI0OGRlYSIsImlhdCI6MTc5NjYzMzc1OCwiZXhwIjoxNzk3MjM4NTU4fQ.SpjU0bAeY7lSe159Q4obLZ4CacWIdNEnIA6B5zd6_gQ
+
+response
+{
+  "admin": {
+    "id": "6b1673c042216c7614b48dea",
+    "name": "Admin User",
+    "email": "admin@gmail.com"
+  }
+}
+
+6. GET => http://localhost:8080/api/admin
+auth => Bearer => token=> eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6IjZiMTY3M2MwNDIyMTZjNzYxNGI0OGRlYSIsImlhdCI6MTc5NjYzNDQzNSwiZXhwIjoxNzk3MjM5MjM1fQ.bbkVM65TnHNe0vlFKc2fhWK5-cuTo97xOrlfYLH7Bj4
+{
+  "data": [
+    {
+      "_id": "6b16680afa7ea27615967040",
+      "name": "Alex Johnson",
+      "age": 28,
+      "gender": "Other",
+      "email": "alex.johnson@gmail.com",
+      "feedback": "Good overall experience. The feedback submission process works smoothly.",
+      "status": "resolved",
+      "createdAt": "2026-12-07T08:02:18.164Z",
+      "updatedAt": "2026-12-07T09:36:30.009Z",
+      "__v": 0
+    },
+    {
+      "_id": "6b166804fa7ea2761596703f",
+      "name": "Priya Verma",
+      "age": 24,
+      "gender": "Female",
+      "email": "priya.verma@gmail.com",
+      "feedback": "The design is very user-friendly. I would appreciate faster response times.",
+      "status": "pending",
+      "createdAt": "2026-12-07T08:02:12.993Z",
+      "updatedAt": "2026-12-07T08:02:12.993Z",
+      "__v": 0
+    },
+    {
+      "_id": "6b1667e2fa7ea2761596703e",
+      "name": "Rahul Sharma",
+      "age": 22,
+      "gender": "Male",
+      "email": "rahul.sharma@gmail.com",
+      "feedback": "Excellent experience. The application is easy to use and has a clean interface.",
+      "status": "pending",
+      "createdAt": "2026-12-07T08:01:38.260Z",
+      "updatedAt": "2026-12-07T08:01:38.260Z",
+      "__v": 0
+    },
+    {
+      "_id": "6b1667e0fa7ea2761596703d",
+      "name": "Rahul Sharma",
+      "age": 22,
+      "gender": "Male",
+      "email": "rahul.sharma@gmail.com",
+      "feedback": "Excellent experience. The application is easy to use and has a clean interface.",
+      "status": "pending",
+      "createdAt": "2026-12-07T08:01:36.761Z",
+      "updatedAt": "2026-12-07T08:01:36.761Z",
+      "__v": 0
+    },
+    {
+      "_id": "6b1667dffa7ea2761596703c",
+      "name": "Rahul Sharma",
+      "age": 22,
+      "gender": "Male",
+      "email": "rahul.sharma@gmail.com",
+      "feedback": "Excellent experience. The application is easy to use and has a clean interface.",
+      "status": "pending",
+      "createdAt": "2026-12-07T08:01:35.443Z",
+      "updatedAt": "2026-12-07T08:01:35.443Z",
+      "__v": 0
+    },
+    {
+      "_id": "6b1667dcfa7ea2761596703b",
+      "name": "Rahul Sharma",
+      "age": 22,
+      "gender": "Male",
+      "email": "rahul.sharma@gmail.com",
+      "feedback": "Excellent experience. The application is easy to use and has a clean interface.",
+      "status": "pending",
+      "createdAt": "2026-12-07T08:01:32.159Z",
+      "updatedAt": "2026-12-07T08:01:32.159Z",
+      "__v": 0
+    },
+    {
+      "_id": "6b16673bfa7ea2761596703a",
+      "name": "Rahul Sharma",
+      "age": 22,
+      "gender": "Male",
+      "email": "rahul.sharma@gmail.com",
+      "feedback": "Excellent experience. The application is easy to use and has a clean interface.",
+      "status": "pending",
+      "createdAt": "2026-12-07T07:58:51.763Z",
+      "updatedAt": "2026-12-07T07:58:51.763Z",
+      "__v": 0
+    },
+    {
+      "_id": "6b0fb7034e98f0e8a95656e4",
+      "name": "Aditya Mishra",
+      "age": 20,
+      "gender": "Male",
+      "email": "07adityamishra@gmail.com",
+      "feedback": "wawwd",
+      "status": "pending",
+      "createdAt": "2026-12-02T06:13:23.540Z",
+      "updatedAt": "2026-12-02T06:13:23.540Z",
+      "__v": 0
+    }
+  ],
+  "pagination": {
+    "totalItems": 8,
+    "totalPages": 1,
+    "currentPage": 1,
+    "limit": 10,
+    "hasNextPage": false,
+    "hasPrevPage": false
+  }
+}
+
+
+7. PATCH => http://localhost:8080/api/admin/6b16680afa7ea27615967040/status
+auth => Bearer => token=> eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6IjZiMTY3M2MwNDIyMTZjNzYxNGI0OGRlYSIsImlhdCI6MTc5NjYzNDQzNSwiZXhwIjoxNzk3MjM5MjM1fQ.bbkVM65TnHNe0vlFKc2fhWK5-cuTo97xOrlfYLH7Bj4
+
+json
+{
+    "status": "resolved"
+}
+response
+{
+  "message": "Feedback status updated",
+  "data": {
+    "_id": "6b16680afa7ea27615967040",
+    "name": "Alex Johnson",
+    "age": 28,
+    "gender": "Other",
+    "email": "alex.johnson@gmail.com",
+    "feedback": "Good overall experience. The feedback submission process works smoothly.",
+    "status": "resolved",
+    "createdAt": "2026-12-07T08:02:18.164Z",
+    "updatedAt": "2026-12-07T09:36:30.009Z",
+    "__v": 0
+  }
+}
+
+8. DELETE => http://localhost:8080/api/admin/6b16680afa7ea27615967040
+response 
+{
+  "message": "Feedback deleted successfully"
+}
